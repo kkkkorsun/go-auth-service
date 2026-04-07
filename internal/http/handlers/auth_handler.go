@@ -52,6 +52,8 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, service.ErrValidation):
 			response.WriteError(w, http.StatusBadRequest, "invalid register payload")
+		case errors.Is(err, repository.ErrAlreadyExists):
+			response.WriteError(w, http.StatusConflict, "email already exists")
 		default:
 			response.WriteError(w, http.StatusInternalServerError, "internal server error")
 		}
