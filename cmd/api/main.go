@@ -10,14 +10,29 @@ import (
 	"time"
 
 	"go-auth-service/internal/config"
+	"go-auth-service/internal/http/handlers"
+	"go-auth-service/internal/service"
+	"go-auth-service/internal/storage/postgres"
 )
 
 func main() {
 	cfg := config.Load()
+	ctx := context.Background()
+
+	pool, err := postgres.NewPool(ctx, cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("connect to database: %v", err)
+	}
+	defer pool.Close()
+
+	userRepository := postgres.NewUserRepository(pool)
+	refreshTokenRepository := postgres.NewRefreshTokenRepository(pool)
+	authService := service.NewAuthService(userRepository, refreshTokenRepository)
+	authHandler := handlers.NewAuthHandler(authService)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,
-		Handler:           newRouter(),
+		Handler:           newRouter(authHandler),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

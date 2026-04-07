@@ -1,19 +1,21 @@
 package main
 
 import (
-	"encoding/json"
 	"net/http"
+
+	"go-auth-service/internal/http/handlers"
+
+	"github.com/go-chi/chi/v5"
 )
 
-func newRouter() http.Handler {
-	mux := http.NewServeMux()
+func newRouter(authHandler *handlers.AuthHandler) http.Handler {
+	router := chi.NewRouter()
 
-	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{
-			"status": "ok",
-		})
+		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
+	router.Post("/auth/register", authHandler.Register)
 
-	return mux
+	return router
 }
