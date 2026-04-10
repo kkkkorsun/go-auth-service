@@ -20,6 +20,11 @@ type registerRequest struct {
 	Name     string `json:"name"`
 }
 
+type loginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
 type userResponse struct {
 	ID        int64  `json:"id"`
 	Email     string `json:"email"`
@@ -29,6 +34,11 @@ type userResponse struct {
 
 type registerResponse struct {
 	User userResponse `json:"user"`
+}
+
+type tokenResponse struct {
+	AccessToken  string `json:"accessToken"`
+	RefreshToken string `json:"refreshToken"`
 }
 
 func NewAuthHandler(authService *service.AuthService) *AuthHandler {
@@ -68,5 +78,34 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 			Name:      user.Name,
 			CreatedAt: user.CreatedAt.UTC().Format(http.TimeFormat),
 		},
+	})
+}
+
+func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
+	var request loginRequest
+
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		response.WriteError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	tokens, err := h.authService.Login(r.Context(), service.LoginInput{
+		Email:    request.Email,
+		Password: request.Password,
+	})
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrValidation):
+			response.WriteError(w, http.StatusBadRequest, "invalid login payload")
+		default:
+			response.WriteError(w, http.StatusInternalServerError, "internal server error")
+		}
+
+		return
+	}
+
+	response.WriteJSON(w, http.StatusOK, tokenResponse{
+		AccessToken:  tokens.AccessToken,
+		RefreshToken: tokens.RefreshToken,
 	})
 }

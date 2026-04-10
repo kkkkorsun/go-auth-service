@@ -9,10 +9,16 @@ import (
 	"syscall"
 	"time"
 
+	"go-auth-service/internal/auth"
 	"go-auth-service/internal/config"
 	"go-auth-service/internal/http/handlers"
 	"go-auth-service/internal/service"
 	"go-auth-service/internal/storage/postgres"
+)
+
+const (
+	accessTokenTTL  = 15 * time.Minute
+	refreshTokenTTL = 7 * 24 * time.Hour
 )
 
 func main() {
@@ -27,7 +33,8 @@ func main() {
 
 	userRepository := postgres.NewUserRepository(pool)
 	refreshTokenRepository := postgres.NewRefreshTokenRepository(pool)
-	authService := service.NewAuthService(userRepository, refreshTokenRepository)
+	tokenManager := auth.NewTokenManager(cfg.JWTSecret, accessTokenTTL, refreshTokenTTL)
+	authService := service.NewAuthService(userRepository, refreshTokenRepository, tokenManager)
 	authHandler := handlers.NewAuthHandler(authService)
 
 	server := &http.Server{

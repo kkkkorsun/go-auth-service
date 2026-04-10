@@ -16,6 +16,7 @@ func newRouter(authHandler *handlers.AuthHandler) http.Handler {
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
 	router.Post("/auth/register", authHandler.Register)
+	router.Post("/auth/login", authHandler.Login)
 
 	return router
 }

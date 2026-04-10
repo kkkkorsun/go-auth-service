@@ -13,12 +13,14 @@ import (
 )
 
 var ErrValidation = errors.New("validation failed")
+var ErrInvalidCredentials = errors.New("invalid credentials")
 
 const minPasswordLength = 8
 
 type AuthService struct {
 	users         repository.UserRepository
 	refreshTokens repository.RefreshTokenRepository
+	tokenManager  *auth.TokenManager
 }
 
 type RegisterInput struct {
@@ -27,10 +29,21 @@ type RegisterInput struct {
 	Name     string
 }
 
-func NewAuthService(users repository.UserRepository, refreshTokens repository.RefreshTokenRepository) *AuthService {
+type LoginInput struct {
+	Email    string
+	Password string
+}
+
+type TokenPair struct {
+	AccessToken  string
+	RefreshToken string
+}
+
+func NewAuthService(users repository.UserRepository, refreshTokens repository.RefreshTokenRepository, tokenManager *auth.TokenManager) *AuthService {
 	return &AuthService{
 		users:         users,
 		refreshTokens: refreshTokens,
+		tokenManager:  tokenManager,
 	}
 }
 
@@ -74,4 +87,55 @@ func validateRegisterInput(input RegisterInput) error {
 	}
 
 	return nil
+}
+
+func (s *AuthService) Login(ctx context.Context, input LoginInput) (*TokenPair, error) {
+	email := strings.TrimSpace(input.Email)
+	if email == "" || input.Password == "" {
+		return nil, ErrValidation
+	}
+
+	user, err := s.users.GetByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrInvalidCredentials
+		}
+
+		return nil, err
+	}
+
+	if err := auth.ComparePassword(user.PasswordHash, input.Password); err != nil {
+		return nil, ErrInvalidCredentials
+	}
+
+	if s.tokenManager == nil {
+		return nil, errors.New("token manager is not configured")
+	}
+
+	accessToken, err := s.tokenManager.GenerateAccessToken(user.ID)
+	if err != nil {
+		return nil, fmt.Errorf("generate access token: %w", err)
+	}
+
+	refreshToken, expiresAt, err := s.tokenManager.GenerateRefreshToken()
+	if err != nil {
+		return nil, fmt.Errorf("generate refresh token: %w", err)
+	}
+
+	if s.refreshTokens == nil {
+		return nil, errors.New("refresh token repository is not configured")
+	}
+
+	if _, err := s.refreshTokens.Create(ctx, repository.CreateRefreshTokenParams{
+		UserID:    user.ID,
+		Token:     refreshToken,
+		ExpiresAt: expiresAt,
+	}); err != nil {
+		return nil, err
+	}
+
+	return &TokenPair{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+	}, nil
 }
