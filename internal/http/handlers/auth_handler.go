@@ -97,6 +97,8 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case errors.Is(err, service.ErrValidation):
 			response.WriteError(w, http.StatusBadRequest, "invalid login payload")
+		case errors.Is(err, service.ErrInvalidCredentials):
+			response.WriteError(w, http.StatusUnauthorized, "invalid credentials")
 		default:
 			response.WriteError(w, http.StatusInternalServerError, "internal server error")
 		}
