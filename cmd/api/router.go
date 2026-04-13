@@ -4,11 +4,12 @@ import (
 	"net/http"
 
 	"go-auth-service/internal/http/handlers"
+	"go-auth-service/internal/http/middleware"
 
 	"github.com/go-chi/chi/v5"
 )
 
-func newRouter(authHandler *handlers.AuthHandler) http.Handler {
+func newRouter(authHandler *handlers.AuthHandler, authMiddleware *middleware.AuthMiddleware) http.Handler {
 	router := chi.NewRouter()
 
 	router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -17,6 +18,7 @@ func newRouter(authHandler *handlers.AuthHandler) http.Handler {
 	})
 	router.Post("/auth/register", authHandler.Register)
 	router.Post("/auth/login", authHandler.Login)
+	router.With(authMiddleware.RequireAuth).Get("/me", authHandler.Me)
 
 	return router
 }

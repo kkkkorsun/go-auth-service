@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 
+	"go-auth-service/internal/http/middleware"
 	"go-auth-service/internal/http/response"
 	"go-auth-service/internal/repository"
 	"go-auth-service/internal/service"
@@ -109,5 +110,34 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	response.WriteJSON(w, http.StatusOK, tokenResponse{
 		AccessToken:  tokens.AccessToken,
 		RefreshToken: tokens.RefreshToken,
+	})
+}
+
+func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		response.WriteError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	user, err := h.authService.GetUserByID(r.Context(), userID)
+	if err != nil {
+		switch {
+		case errors.Is(err, repository.ErrNotFound):
+			response.WriteError(w, http.StatusNotFound, "user not found")
+		default:
+			response.WriteError(w, http.StatusInternalServerError, "internal server error")
+		}
+
+		return
+	}
+
+	response.WriteJSON(w, http.StatusOK, registerResponse{
+		User: userResponse{
+			ID:        user.ID,
+			Email:     user.Email,
+			Name:      user.Name,
+			CreatedAt: user.CreatedAt.UTC().Format(http.TimeFormat),
+		},
 	})
 }

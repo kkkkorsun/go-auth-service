@@ -139,3 +139,7 @@ func (s *AuthService) Login(ctx context.Context, input LoginInput) (*TokenPair, 
 		RefreshToken: refreshToken,
 	}, nil
 }
+
+func (s *AuthService) GetUserByID(ctx context.Context, userID int64) (*models.User, error) {
+	return s.users.GetByID(ctx, userID)
+}

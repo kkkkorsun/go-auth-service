@@ -12,6 +12,7 @@ import (
 	"go-auth-service/internal/auth"
 	"go-auth-service/internal/config"
 	"go-auth-service/internal/http/handlers"
+	"go-auth-service/internal/http/middleware"
 	"go-auth-service/internal/service"
 	"go-auth-service/internal/storage/postgres"
 )
@@ -36,10 +37,11 @@ func main() {
 	tokenManager := auth.NewTokenManager(cfg.JWTSecret, accessTokenTTL, refreshTokenTTL)
 	authService := service.NewAuthService(userRepository, refreshTokenRepository, tokenManager)
 	authHandler := handlers.NewAuthHandler(authService)
+	authMiddleware := middleware.NewAuthMiddleware(tokenManager)
 
 	server := &http.Server{
 		Addr:              cfg.HTTPAddress,
-		Handler:           newRouter(authHandler),
+		Handler:           newRouter(authHandler, authMiddleware),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
 

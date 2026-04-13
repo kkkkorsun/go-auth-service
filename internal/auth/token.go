@@ -3,6 +3,7 @@ package auth
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"strconv"
 	"time"
@@ -59,4 +60,24 @@ func (m *TokenManager) GenerateRefreshToken() (string, time.Time, error) {
 	expiresAt := time.Now().UTC().Add(m.refreshTokenTTL)
 
 	return base64.RawURLEncoding.EncodeToString(tokenBytes), expiresAt, nil
+}
+
+func (m *TokenManager) ParseAccessToken(tokenString string) (*AccessTokenClaims, error) {
+	token, err := jwt.ParseWithClaims(tokenString, &AccessTokenClaims{}, func(token *jwt.Token) (any, error) {
+		if token.Method != jwt.SigningMethodHS256 {
+			return nil, errors.New("unexpected signing method")
+		}
+
+		return m.secret, nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("parse access token: %w", err)
+	}
+
+	claims, ok := token.Claims.(*AccessTokenClaims)
+	if !ok || !token.Valid {
+		return nil, errors.New("invalid access token")
+	}
+
+	return claims, nil
 }
