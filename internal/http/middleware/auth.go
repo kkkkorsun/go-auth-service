@@ -29,9 +29,9 @@ func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 			return
 		}
 
-		tokenString := strings.TrimPrefix(header, "Bearer ")
-		if tokenString == "" {
-			response.WriteError(w, http.StatusUnauthorized, "missing authorization header")
+		tokenString, ok := strings.CutPrefix(header, "Bearer ")
+		if !ok || tokenString == "" {
+			response.WriteError(w, http.StatusUnauthorized, "invalid authorization header")
 			return
 		}
 
