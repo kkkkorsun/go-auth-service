@@ -174,8 +174,25 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*TokenP
 		return nil, fmt.Errorf("generate access token: %w", err)
 	}
 
+	newRefreshToken, expiresAt, err := s.tokenManager.GenerateRefreshToken()
+	if err != nil {
+		return nil, fmt.Errorf("generate refresh token: %w", err)
+	}
+
+	if err := s.refreshTokens.DeleteByToken(ctx, refreshToken); err != nil {
+		return nil, err
+	}
+
+	if _, err := s.refreshTokens.Create(ctx, repository.CreateRefreshTokenParams{
+		UserID:    storedToken.UserID,
+		Token:     newRefreshToken,
+		ExpiresAt: expiresAt,
+	}); err != nil {
+		return nil, err
+	}
+
 	return &TokenPair{
 		AccessToken:  accessToken,
-		RefreshToken: refreshToken,
+		RefreshToken: newRefreshToken,
 	}, nil
 }
