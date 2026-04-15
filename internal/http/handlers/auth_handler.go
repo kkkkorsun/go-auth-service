@@ -26,6 +26,10 @@ type loginRequest struct {
 	Password string `json:"password"`
 }
 
+type refreshRequest struct {
+	RefreshToken string `json:"refreshToken"`
+}
+
 type userResponse struct {
 	ID        int64  `json:"id"`
 	Email     string `json:"email"`
@@ -139,5 +143,33 @@ func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 			Name:      user.Name,
 			CreatedAt: user.CreatedAt.UTC().Format(http.TimeFormat),
 		},
+	})
+}
+
+func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
+	var request refreshRequest
+
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		response.WriteError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	tokens, err := h.authService.Refresh(r.Context(), request.RefreshToken)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrValidation):
+			response.WriteError(w, http.StatusBadRequest, "invalid refresh payload")
+		case errors.Is(err, service.ErrInvalidRefreshToken):
+			response.WriteError(w, http.StatusUnauthorized, "invalid refresh token")
+		default:
+			response.WriteError(w, http.StatusInternalServerError, "internal server error")
+		}
+
+		return
+	}
+
+	response.WriteJSON(w, http.StatusOK, tokenResponse{
+		AccessToken:  tokens.AccessToken,
+		RefreshToken: tokens.RefreshToken,
 	})
 }

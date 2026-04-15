@@ -18,6 +18,7 @@ func newRouter(authHandler *handlers.AuthHandler, authMiddleware *middleware.Aut
 	})
 	router.Post("/auth/register", authHandler.Register)
 	router.Post("/auth/login", authHandler.Login)
+	router.Post("/auth/refresh", authHandler.Refresh)
 	router.With(authMiddleware.RequireAuth).Get("/me", authHandler.Me)
 
 	return router

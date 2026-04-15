@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/mail"
 	"strings"
+	"time"
 
 	"go-auth-service/internal/auth"
 	"go-auth-service/internal/models"
@@ -14,6 +15,7 @@ import (
 
 var ErrValidation = errors.New("validation failed")
 var ErrInvalidCredentials = errors.New("invalid credentials")
+var ErrInvalidRefreshToken = errors.New("invalid refresh token")
 
 const minPasswordLength = 8
 
@@ -142,4 +144,38 @@ func (s *AuthService) Login(ctx context.Context, input LoginInput) (*TokenPair, 
 
 func (s *AuthService) GetUserByID(ctx context.Context, userID int64) (*models.User, error) {
 	return s.users.GetByID(ctx, userID)
+}
+
+func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*TokenPair, error) {
+	refreshToken = strings.TrimSpace(refreshToken)
+	if refreshToken == "" {
+		return nil, ErrValidation
+	}
+
+	storedToken, err := s.refreshTokens.GetByToken(ctx, refreshToken)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrInvalidRefreshToken
+		}
+
+		return nil, err
+	}
+
+	if storedToken.ExpiresAt.Before(time.Now().UTC()) {
+		return nil, ErrInvalidRefreshToken
+	}
+
+	if s.tokenManager == nil {
+		return nil, errors.New("token manager is not configured")
+	}
+
+	accessToken, err := s.tokenManager.GenerateAccessToken(storedToken.UserID)
+	if err != nil {
+		return nil, fmt.Errorf("generate access token: %w", err)
+	}
+
+	return &TokenPair{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+	}, nil
 }
