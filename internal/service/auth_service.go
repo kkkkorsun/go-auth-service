@@ -196,3 +196,20 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*TokenP
 		RefreshToken: newRefreshToken,
 	}, nil
 }
+
+func (s *AuthService) Logout(ctx context.Context, refreshToken string) error {
+	refreshToken = strings.TrimSpace(refreshToken)
+	if refreshToken == "" {
+		return ErrValidation
+	}
+
+	if err := s.refreshTokens.DeleteByToken(ctx, refreshToken); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrInvalidRefreshToken
+		}
+
+		return err
+	}
+
+	return nil
+}

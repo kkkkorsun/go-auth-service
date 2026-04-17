@@ -173,3 +173,28 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 		RefreshToken: tokens.RefreshToken,
 	})
 }
+
+func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	var request refreshRequest
+
+	if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+		response.WriteError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+
+	err := h.authService.Logout(r.Context(), request.RefreshToken)
+	if err != nil {
+		switch {
+		case errors.Is(err, service.ErrValidation):
+			response.WriteError(w, http.StatusBadRequest, "invalid logout payload")
+		case errors.Is(err, service.ErrInvalidRefreshToken):
+			response.WriteError(w, http.StatusUnauthorized, "invalid refresh token")
+		default:
+			response.WriteError(w, http.StatusInternalServerError, "internal server error")
+		}
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
