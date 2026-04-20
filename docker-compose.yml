@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: go-auth-service-postgres
+    environment:
+      POSTGRES_DB: go_auth_service
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations/000001_init.up.sql:/docker-entrypoint-initdb.d/000001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d go_auth_service"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: go-auth-service-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HTTP_ADDRESS: :8080
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/go_auth_service?sslmode=disable
+      JWT_SECRET: dev-secret
+    ports:
+      - "8080:8080"
+
+volumes:
+  postgres_data:
