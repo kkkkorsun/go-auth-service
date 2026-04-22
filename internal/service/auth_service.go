@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/mail"
 	"strings"
 	"time"
@@ -50,45 +49,40 @@ func NewAuthService(users repository.UserRepository, refreshTokens repository.Re
 }
 
 func (s *AuthService) Register(ctx context.Context, input RegisterInput) (*models.User, error) {
-	if err := validateRegisterInput(input); err != nil {
-		return nil, err
+	input.Email = strings.TrimSpace(input.Email)
+	input.Name = strings.TrimSpace(input.Name)
+
+	if !isRegisterInputValid(input) {
+		return nil, ErrValidation
 	}
 
 	passwordHash, err := auth.HashPassword(input.Password)
 	if err != nil {
-		return nil, fmt.Errorf("hash password: %w", err)
-	}
-
-	user, err := s.users.Create(ctx, repository.CreateUserParams{
-		Email:        strings.TrimSpace(input.Email),
-		PasswordHash: passwordHash,
-		Name:         strings.TrimSpace(input.Name),
-	})
-	if err != nil {
 		return nil, err
 	}
 
-	return user, nil
+	return s.users.Create(ctx, repository.CreateUserParams{
+		Email:        input.Email,
+		PasswordHash: passwordHash,
+		Name:         input.Name,
+	})
 }
 
-func validateRegisterInput(input RegisterInput) error {
-	email := strings.TrimSpace(input.Email)
-	name := strings.TrimSpace(input.Name)
-
-	if name == "" {
-		return ErrValidation
+func isRegisterInputValid(input RegisterInput) bool {
+	if input.Name == "" {
+		return false
 	}
 
 	if len(input.Password) < minPasswordLength {
-		return ErrValidation
+		return false
 	}
 
-	parsedEmail, err := mail.ParseAddress(email)
-	if err != nil || parsedEmail.Address != email {
-		return ErrValidation
+	parsedEmail, err := mail.ParseAddress(input.Email)
+	if err != nil {
+		return false
 	}
 
-	return nil
+	return parsedEmail.Address == input.Email
 }
 
 func (s *AuthService) Login(ctx context.Context, input LoginInput) (*TokenPair, error) {
@@ -116,12 +110,12 @@ func (s *AuthService) Login(ctx context.Context, input LoginInput) (*TokenPair, 
 
 	accessToken, err := s.tokenManager.GenerateAccessToken(user.ID)
 	if err != nil {
-		return nil, fmt.Errorf("generate access token: %w", err)
+		return nil, err
 	}
 
 	refreshToken, expiresAt, err := s.tokenManager.GenerateRefreshToken()
 	if err != nil {
-		return nil, fmt.Errorf("generate refresh token: %w", err)
+		return nil, err
 	}
 
 	if s.refreshTokens == nil {
@@ -171,12 +165,12 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken string) (*TokenP
 
 	accessToken, err := s.tokenManager.GenerateAccessToken(storedToken.UserID)
 	if err != nil {
-		return nil, fmt.Errorf("generate access token: %w", err)
+		return nil, err
 	}
 
 	newRefreshToken, expiresAt, err := s.tokenManager.GenerateRefreshToken()
 	if err != nil {
-		return nil, fmt.Errorf("generate refresh token: %w", err)
+		return nil, err
 	}
 
 	if err := s.refreshTokens.DeleteByToken(ctx, refreshToken); err != nil {

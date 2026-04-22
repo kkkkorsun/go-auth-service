@@ -10,8 +10,6 @@ import (
 )
 
 func TestAuthMiddlewareRejectsMissingToken(t *testing.T) {
-	t.Parallel()
-
 	tokenManager := auth.NewTokenManager("test-secret", 15*time.Minute, 7*24*time.Hour)
 	middleware := NewAuthMiddleware(tokenManager)
 
@@ -30,8 +28,6 @@ func TestAuthMiddlewareRejectsMissingToken(t *testing.T) {
 }
 
 func TestAuthMiddlewareInjectsUserID(t *testing.T) {
-	t.Parallel()
-
 	tokenManager := auth.NewTokenManager("test-secret", 15*time.Minute, 7*24*time.Hour)
 	token, err := tokenManager.GenerateAccessToken(42)
 	if err != nil {
